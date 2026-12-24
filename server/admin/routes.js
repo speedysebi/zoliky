@@ -34,7 +34,8 @@ export function setupAdminRoutes(app, game, io) {
       game.forceEndMatch();
       // Broadcast to all connected clients
       for (const socket of io.sockets.sockets.values()) {
-        socket.emit('state', game.getStateFor(socket.playerId));
+        // Sockets that never joined must not receive the player list
+        if (socket.playerId) socket.emit('state', game.getStateFor(socket.playerId));
       }
       res.json({ success: true, message: 'Match ended' });
     } catch (err) {
@@ -66,16 +67,9 @@ export function setupAdminRoutes(app, game, io) {
     try {
       // Disconnect all clients and reset game state
       for (const socket of io.sockets.sockets.values()) {
-        socket.emit('state', {
-          phase: 'lobby',
-          players: [],
-          youId: socket.playerId,
-          hand: [],
-          config: { openingThreshold: 51, meldDelayEnabled: true, meldDelayTurn: 4 }
-        });
         socket.disconnect(true);
       }
-      // Note: Game object persists; new players can rejoin to create a new lobby
+      game.reset();
       res.json({ success: true, message: 'Game reset, all clients disconnected' });
     } catch (err) {
       res.status(400).json({ success: false, error: err.message });

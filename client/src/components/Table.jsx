@@ -8,7 +8,7 @@ export default function Table({ state, send }) {
   const [staged, setStaged] = useState([]); // [{ids, cards, hidden?}]
   const [goOut, setGoOut] = useState(false);
   const [goOutAdditions, setGoOutAdditions] = useState([]);
-  const [reorderedHand, setReorderedHand] = useState([]);
+  const [handOrder, setHandOrder] = useState([]); // card ids, in the player's preferred order
 
   const you = state.players.find(p => p.id === state.youId);
   const isYourTurn = state.currentPlayerId === state.youId;
@@ -17,8 +17,12 @@ export default function Table({ state, send }) {
     return [...state.players.slice(idx + 1), ...state.players.slice(0, idx)];
   }, [state.players, state.youId]);
 
-  // track hand reordering
-  const displayHand = reorderedHand.length > 0 ? reorderedHand : state.hand;
+  // The server's hand decides which cards exist; handOrder only sorts them. New cards go last.
+  const displayHand = useMemo(() => {
+    const position = new Map(handOrder.map((id, i) => [id, i]));
+    const rank = c => position.get(c.id) ?? handOrder.length;
+    return [...state.hand].sort((a, b) => rank(a) - rank(b));
+  }, [state.hand, handOrder]);
 
   const stagedIds = staged.flatMap(m => m.ids);
   // while going out, the closing card is playable as part of the plan
@@ -28,13 +32,12 @@ export default function Table({ state, send }) {
   const handCards = playableCards.filter(c => !stagedIds.includes(c.id));
 
   const handleReorder = (draggedId, targetId) => {
-    const hand = reorderedHand.length > 0 ? reorderedHand : state.hand;
-    const dragIdx = hand.findIndex(c => c.id === draggedId);
-    const targetIdx = hand.findIndex(c => c.id === targetId);
+    const order = displayHand.map(c => c.id);
+    const dragIdx = order.indexOf(draggedId);
+    const targetIdx = order.indexOf(targetId);
     if (dragIdx >= 0 && targetIdx >= 0) {
-      const newHand = [...hand];
-      [newHand[dragIdx], newHand[targetIdx]] = [newHand[targetIdx], newHand[dragIdx]];
-      setReorderedHand(newHand);
+      [order[dragIdx], order[targetIdx]] = [order[targetIdx], order[dragIdx]];
+      setHandOrder(order);
     }
   };
 

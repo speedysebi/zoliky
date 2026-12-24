@@ -19,15 +19,25 @@ function matchesReconnectToken(expected, provided) {
 
 export class Game {
   constructor(config = {}) {
+    this.rng = Math.random;
+    this.reset(config);
+  }
+
+  // Back to an empty lobby with no seats.
+  reset(config = {}) {
     this.config = {
       openingThreshold: 51,
       meldDelayEnabled: true,
       meldDelayTurn: 4
     };
     this.#applyConfig(config);
-    this.phase = 'lobby';
     this.players = [];
     this.hostId = null;
+    this.#clearMatch();
+  }
+
+  #clearMatch() {
+    this.phase = 'lobby';
     this.dealerIndex = -1;
     this.currentIndex = -1;
     this.drawPile = [];
@@ -41,7 +51,6 @@ export class Game {
     this.pendingCarryover = null;
     this.pendingDeck = null;
     this.nextMeldId = 1;
-    this.rng = Math.random;
   }
 
   #applyConfig(partial) {
@@ -88,7 +97,6 @@ export class Game {
       if (!this.hostId) this.hostId = id;
       return id;
     }
-    if (existing) { existing.connected = true; return existing.id; }
     throw new Error('Match already in progress');
   }
 
@@ -383,18 +391,43 @@ export class Game {
     this.phase = 'matchEnd';
   }
 
+  // Same table, fresh scores. Seats of players who have left are freed.
+  newMatch(playerId) {
+    if (playerId !== this.hostId) throw new Error('Only the host can start a new game');
+    if (this.phase !== 'matchEnd') throw new Error('The match is not over');
+    this.players = this.players.filter(p => p.connected || p.id === this.hostId);
+    for (const p of this.players) {
+      p.hand = [];
+      p.melded = false;
+      p.score = 0;
+    }
+    this.#clearMatch();
+  }
+
+  // Hand the host role to a connected player. Returns false if nobody can take it.
+  transferHost() {
+    const next = this.players.find(p => p.connected && p.id !== this.hostId);
+    if (!next) return false;
+    this.hostId = next.id;
+    return true;
+  }
+
   forceEndMatch() {
-    // Used when host disconnects
+    // Used by the admin panel
     if (this.phase !== 'lobby' && this.phase !== 'matchEnd') {
       this.phase = 'matchEnd';
     }
   }
 
   removePlayer(playerId) {
-    // Remove a player from the game (for admin panel)
+    // Only safe in the lobby: mid-match, turn order depends on seat positions
+    if (this.phase !== 'lobby') return false;
     const idx = this.players.findIndex(p => p.id === playerId);
     if (idx === -1) return false;
     this.players.splice(idx, 1);
+    if (playerId === this.hostId) {
+      this.hostId = (this.players.find(p => p.connected) ?? this.players[0])?.id ?? null;
+    }
     return true;
   }
 
