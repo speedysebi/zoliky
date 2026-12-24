@@ -25,7 +25,7 @@ npm run build            # build client for production
 npm run start            # build + start server on :3000
 npm run dev:client       # vite dev server
 npm run dev:server       # node server (no build)
-npm test                 # vitest (62 tests)
+npm test                 # vitest
 ```
 
 ## Workflow rules
@@ -41,5 +41,5 @@ npm test                 # vitest (62 tests)
 - 110-card game engine with full ruleset (melds, jokers, opening threshold, meld-delay, scoring, carryover)
 - Socket.IO server with per-player state filtering
 - React UI: lobby, table (circular layout), round-end, carryover review, match-end
-- 62 passing tests (game logic, socket smoke, client render)
+- Tests (game logic, socket smoke, client render)
 - Published on GitHub: https://github.com/speedysebi/zoliky

@@ -1,4 +1,5 @@
-export default function MatchEndSummary({ state }) {
+export default function MatchEndSummary({ state, send }) {
+  const isHost = state.players.find(p => p.id === state.youId)?.isHost;
   const scoreboard = [...state.players].sort((a, b) => a.score - b.score);
   return (
     <div className="summary-screen">
@@ -14,7 +15,14 @@ export default function MatchEndSummary({ state }) {
           ))}
         </tbody>
       </table>
-      <p className="hint">Lowest total wins. Restart the server for a new lobby.</p>
+      <p className="hint">Lowest total wins.</p>
+      {isHost ? (
+        <div className="summary-actions">
+          <button className="primary" onClick={() => send('newMatch')}>New game</button>
+        </div>
+      ) : (
+        <p className="hint">Waiting for the host to start a new game…</p>
+      )}
     </div>
   );
 }
